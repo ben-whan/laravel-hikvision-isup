@@ -1,5 +1,8 @@
 <?php
 
+$gatewayUrl = rtrim((string) env('CAMERA_GATEWAY_URL', ''), '/');
+$base = $gatewayUrl === '' ? null : $gatewayUrl.'/cameras/'.rawurlencode((string) env('CAMERA_GATEWAY_DEVICE', 'front'));
+
 return [
     'devices' => [
         'front' => [
@@ -8,11 +11,11 @@ return [
             'password' => env('CAMERA_PASSWORD'),
             'rtsp_port' => (int) env('CAMERA_RTSP_PORT', 554),
             'gateway' => [
-                'preview' => env('CAMERA_GATEWAY_PREVIEW'),
+                'preview' => env('CAMERA_GATEWAY_PREVIEW', $base ? $base.'/{stream}/playback' : null),
                 'preview_field' => env('CAMERA_GATEWAY_PREVIEW_FIELD', 'playback_url'),
-                'snapshot' => env('CAMERA_GATEWAY_SNAPSHOT'),
-                'talk_open' => env('CAMERA_GATEWAY_TALK_OPEN'),
-                'talk_close' => env('CAMERA_GATEWAY_TALK_CLOSE'),
+                'snapshot' => env('CAMERA_GATEWAY_SNAPSHOT', $base ? $base.'/{stream}/frame' : null),
+                'talk_open' => env('CAMERA_GATEWAY_TALK_OPEN', $base ? $base.'/{channel}/talk' : null),
+                'talk_close' => env('CAMERA_GATEWAY_TALK_CLOSE', $base ? $base.'/{channel}/talk/close' : null),
                 'token' => env('CAMERA_GATEWAY_TOKEN'),
             ],
         ],

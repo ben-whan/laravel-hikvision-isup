@@ -4,11 +4,26 @@
 
 | 功能 | 摄像头直连 | ISUP 网关 |
 | --- | --- | --- |
-| 预览 | 返回 RTSP 主码流或子码流地址，交给 VLC 或媒体服务播放 | 向网关获取播放地址，可接入 HLS 播放器 |
+| 预览 | 返回 RTSP 主码流或子码流地址，交给 VLC 或媒体服务播放 | 配套网关返回 MJPEG 地址，可用浏览器的 `<img>` 直接播放 |
 | 截图 | 通过 ISAPI 和 HTTP Digest 读取当前帧 | 读取配置的 JPEG 接口 |
 | 对讲 | 需要媒体网关 | 建立会话，通过 WebSocket 收发音频，按会话结束 |
 
-这是社区维护的 Laravel 客户端。使用 ISUP 的部署需要自行提供设备注册、媒体传输及编解码服务。下文的 HTTP 和 WebSocket 接口是本包的网关适配约定。网关实现和海康 SDK 由部署方另行提供。
+配套的开源网关负责设备注册、视频解码和 G.711 对讲转码。浏览器通过 Laravel 请求预览、截图和对讲会话，再用网关签发的短时地址接收画面、收发声音。真机运行所需的厂商 SDK 由部署方另行获取。[ISUP 媒体网关](https://github.com/ben-whan/hikvision-isup-gateway)
+
+## 两个项目一起运行
+
+准备 PHP 8.2+（ext-curl）、Composer、Node.js 22.9+ 和 FFmpeg。将两个仓库克隆到同一父目录，在网关仓库运行：
+
+```sh
+git clone https://github.com/ben-whan/laravel-hikvision-isup.git
+git clone https://github.com/ben-whan/hikvision-isup-gateway.git
+cd hikvision-isup-gateway
+npm ci
+composer install --working-dir=examples/laravel
+npm run demo:laravel
+```
+
+打开 [Laravel 联调页](http://127.0.0.1:8080)。点击「预览」「截图」查看模拟摄像头画面，戴耳机点击「开始对讲」可听到网关返回的回声。启动器自动生成两端共用的临时令牌，Ctrl+C 结束两个服务。`npm run test:laravel` 在临时端口自动验证这条链路。
 
 ## 安装
 
@@ -48,6 +63,15 @@ return response($camera->snapshot(channel: 1), 200, [
 通道 1 的主、子码流分别为 `101`、`102`。RTSP 地址只含主机、端口和通道，设备凭证由播放器单独提供。网页预览可使用网关返回的 HLS 地址配合支持 HLS 的播放器。抓图能力与设备型号、固件、通道有关。[海康 RTSP 说明](https://supportusa.hikvision.com/support/solutions/articles/17000129064-how-do-i-get-my-rtsp-stream-) · [ISAPI 截图路径示例，第 72 页](https://www.hikvisioneurope.com/eu/portal/portal/Technical%20Materials/20%20HiWatch%20%26%20HiLook/01%20HiLook%20DE/Anleitung/NVR/HiLook_Anleitung_NVR_Lokal.pdf)
 
 ## 通过 ISUP 网关接入
+
+使用配套网关时，Laravel 应用只需配置网关根地址和与网关 `GATEWAY_TOKEN` 相同的令牌。远端设备别名默认为 `front`，可通过 `CAMERA_GATEWAY_DEVICE` 设置。
+
+```dotenv
+CAMERA_GATEWAY_URL=https://gateway.example
+CAMERA_GATEWAY_TOKEN=
+```
+
+下列分项地址适用于自定义网关，显式配置优先于根地址。已发布旧版 `config/hikvision-cameras.php` 的应用可继续使用原配置；要启用根地址简写，请将新版包配置中的 URL 默认值合并到应用配置，保留已有设备列表。
 
 按能力配置地址。预览和截图分别优先使用对应的网关配置，其余走直连。下列域名与路径为示例。每台设备有独立配置，`{channel}` 和 `{stream}` 在发送前替换为通道号和码流号。
 
